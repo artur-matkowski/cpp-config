@@ -226,7 +226,13 @@ void Config::Init(const std::string& filePath, const std::vector<ParamInitialize
             std::vector<std::string> words = split(line, ":");
             if (words.size() < 2) continue;
             std::string key = words[0] + ':';
-            std::string value = words[1];
+            std::string value = "";
+            for (size_t i = 1; i < words.size(); ++i) 
+            {
+                if (i > 1) 
+                    value += ":";
+                value += words[i];
+            }
             if(parameters.find(key) == parameters.end()) continue;
             if(parameters[key].argumentOnly)
                 continue;
