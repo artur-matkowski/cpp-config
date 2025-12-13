@@ -138,7 +138,7 @@ Config::SetStaticLogStreams(
 #### Static Methods
 
 - `static Config& Instance()`: Get the singleton instance
-- `static void SetStaticLogStreams(std::ostream& errorLog, std::ostream& warningLog, std::ostream& infoLog, std::ostream& debugLog)`: Set custom log streams
+- `static void SetStaticLogStreams(std::ostream& errorLog, std::ostream& warningLog, std::ostream& info, std::ostream& debugLogLog)`: Set custom log streams
 
 #### Member Methods
 
