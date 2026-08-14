@@ -8,6 +8,7 @@ int main(int argc, char** argv) {
         ParamInitializer(INT, "int-Param", 10, "Some integer parameter"),
         ParamInitializer(STRING, "strParam", "default", "Some string parameter"),
         ParamInitializer(BOOL, "boolParam", false, "Some bool parameter"),
+        ParamInitializer(FLAG, "flagParam", "Some flag parameter, passed without a value"),
         ParamInitializer(INT_VECTOR, "intList", std::vector<int>{1,2,3}, "Some int vector parameter"),
         ParamInitializer(STRING_VECTOR, "strList", std::vector<std::string>{"a","b","c"}, "Some string vector parameter")
     };
@@ -39,6 +40,10 @@ int main(int argc, char** argv) {
     bool boolVal;
     Config::Instance().Get("boolParam", &boolVal);
     std::cout << "boolParam: " << (boolVal ? "true":"false") << "\n";
+
+    bool flagVal;
+    Config::Instance().Get("flagParam", &flagVal);
+    std::cout << "flagParam: " << (flagVal ? "true":"false") << "\n";
 
     std::vector<int> intVec;
     Config::Instance().Get("intList", &intVec);

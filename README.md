@@ -12,6 +12,7 @@ A flexible and lightweight C++ configuration management library that supports mu
 - **Type-Safe**: Supports multiple data types:
   - Primitives: `int`, `float`, `bool`, `string`
   - Vectors: `std::vector<int>`, `std::vector<float>`, `std::vector<bool>`, `std::vector<std::string>`
+  - Flags: options that take no value and are true by their presence alone
 - **Singleton Pattern**: Easy access to configuration throughout your application
 - **Auto-Generated Help**: Automatically generates help messages from parameter specifications
 - **Default Config Creation**: Automatically creates a default config file if none exists
@@ -34,6 +35,7 @@ int main(int argc, char** argv) {
         ParamInitializer(INT, "port", 8080, "Server port number"),
         ParamInitializer(STRING, "host", "localhost", "Server host address"),
         ParamInitializer(BOOL, "debug", false, "Enable debug mode"),
+        ParamInitializer(FLAG, "verbose", "Enable verbose output"),
         ParamInitializer(INT_VECTOR, "allowed-ports", std::vector<int>{80, 443, 8080}, "List of allowed ports")
     };
 
@@ -91,8 +93,11 @@ export ALLOWED_PORTS=80,443,8080
 Override any configuration value using command-line arguments:
 
 ```bash
-./myapp --port 9000 --host 0.0.0.0 --debug true
+./myapp --port 9000 --host 0.0.0.0 --debug true --verbose
 ```
+
+Every type except `FLAG` takes the following token as its value. A `FLAG` takes nothing, so it
+can be written last or immediately before another option.
 
 Special arguments:
 - `--configpath <path>`: Specify a custom config file path
@@ -108,6 +113,41 @@ The library supports the following parameter types:
 | Float | `FLOAT` | `3.14` | `1.1,2.2,3.3` |
 | Boolean | `BOOL` | `true` or `false` | `true,false,true` |
 | String | `STRING` | `"hello"` | `"a","b","c"` or `a,b,c` |
+| Flag | `FLAG` | *(no value on the command line)* | — |
+
+### Flags
+
+A `FLAG` is an option with no operand: passing `--verbose` sets it true, and that is the only
+thing the command line can do to it. Use it wherever a `BOOL` would be reached for as a switch —
+`--enabled --port 4444` reads the literal string `"--port"` as the bool's value and then skips
+`4444` as a bare token, so both parameters end up wrong and nothing reports it. A `FLAG` in that
+position consumes nothing:
+
+```cpp
+ParamInitializer(FLAG, "verbose", "Enable verbose output")
+```
+
+```bash
+./myapp --verbose --port 4444    # verbose is true, port is 4444
+```
+
+Three rules follow from a flag having no value:
+
+- **Its default is false, and only false.** The constructor takes a name and a tip, and there is
+  nowhere to pass a default. It is also the only 3-argument constructor, which is what keeps it
+  from colliding with `ParamInitializer(STRING, name, "default", "tip")`.
+- **There is no `--no-verbose`.** Nothing on the command line sets a flag back to false.
+- **A flag cannot be argument-only,** so the config file and the environment reach it, spelled
+  exactly as they are for a `BOOL` — `verbose:true` and `VERBOSE=true`, matching the literal
+  string `true` and nothing else. A flag left out of a generated config file would be
+  undiscoverable, so it is written there with its `false` default.
+
+Read a flag back with `Get<bool>`:
+
+```cpp
+bool verbose;
+Config::Instance().Get("verbose", &verbose);
+```
 
 ### Argument-Only Parameters
 
@@ -160,15 +200,24 @@ ParamInitializer(ValueType type, const std::string& name, std::vector<int> value
 ParamInitializer(ValueType type, const std::string& name, std::vector<float> value, const std::string& tip, bool argumentOnly = false);
 ParamInitializer(ValueType type, const std::string& name, std::vector<bool> value, const std::string& tip, bool argumentOnly = false);
 ParamInitializer(ValueType type, const std::string& name, std::vector<std::string> value, const std::string& tip, bool argumentOnly = false);
+
+// FLAG only: no value to pass, and no argumentOnly
+ParamInitializer(ValueType type, const std::string& name, const std::string& tip);
 ```
 
-## Building the Test Example
+## Building and Running the Tests
+
+```bash
+make -C tests run          # build and run the assertion suite; non-zero exit on failure
+```
+
+There is also a demo program that prints the values it resolved:
 
 ```bash
 cd tests
 make
 ./test_config.out --help
-./test_config.out --int-Param 42 --strParam "hello"
+./test_config.out --int-Param 42 --strParam "hello" --flagParam
 ```
 
 ## Requirements

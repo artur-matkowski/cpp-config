@@ -3,7 +3,7 @@
 #include <unordered_map>
 #include <vector>
 
-enum ValueType { INT, FLOAT, STRING, BOOL, INT_VECTOR, FLOAT_VECTOR, BOOL_VECTOR, STRING_VECTOR };
+enum ValueType { INT, FLOAT, STRING, BOOL, INT_VECTOR, FLOAT_VECTOR, BOOL_VECTOR, STRING_VECTOR, FLAG };
 
 struct ParamInitializer
 {
@@ -31,6 +31,11 @@ struct ParamInitializer
     ParamInitializer(ValueType type, const std::string& name, std::vector<float> floatValue, const std::string& tip, bool argumentOnly = false);
     ParamInitializer(ValueType type, const std::string& name, std::vector<bool> boolValue, const std::string& tip, bool argumentOnly = false);
     ParamInitializer(ValueType type, const std::string& name, std::vector<std::string> stringValue, const std::string& tip, bool argumentOnly = false);
+
+    // A FLAG carries no value: its default is false, and there is no argument to say otherwise.
+    // Deliberately the only 3-argument constructor - a 4th `argumentOnly` parameter would make
+    // every existing ParamInitializer(STRING, name, "default", "tip") call ambiguous.
+    ParamInitializer(ValueType type, const std::string& name, const std::string& tip);
 };
 
 struct ParamValue {

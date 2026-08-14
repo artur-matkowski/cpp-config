@@ -42,6 +42,14 @@ ParamInitializer::ParamInitializer(ValueType type, const std::string& name, std:
     }
 }
 
+ParamInitializer::ParamInitializer(ValueType type, const std::string& name, const std::string& tip)
+    : type(type), name(name + ':'), argumentOnly(false), tip(tip)
+{
+    // Zeroes the whole union, so a type other than FLAG passed here by mistake reads as an
+    // empty default rather than as whatever was on the stack.
+    memset(this->stringValue, 0, sizeof(this->stringValue));
+}
+
 
 ParamValue::ParamValue()
 {
@@ -75,6 +83,11 @@ ParamValue::ParamValue(const ParamInitializer& initializer) {
             break;
         case STRING_VECTOR:
             stringVectorValue = std::move(initializer.stringVectorValue);
+            break;
+        case FLAG:
+            // Not copied from the initializer: a flag is false until something turns it on,
+            // whichever constructor built the spec.
+            boolValue = false;
             break;
     }
 }
@@ -209,6 +222,9 @@ void Config::Init(const std::string& filePath, const std::vector<ParamInitialize
             case STRING_VECTOR:
                 helpStream << " (STRING_VECTOR:" << spec.stringVectorValue << ") ";
                 break;
+            case FLAG:
+                helpStream << " (FLAG) ";
+                break;
         };
         if(spec.argumentOnly)
             helpStream << " [argument only option] ";
@@ -261,6 +277,9 @@ void Config::Init(const std::string& filePath, const std::vector<ParamInitialize
                 case STRING_VECTOR:
                     parameters[key].stringVectorValue = assign<std::string>(value);
                     break;
+                case FLAG:
+                    parameters[key].boolValue = (value == "true");
+                    break;
             }
         }
     } else {
@@ -294,6 +313,9 @@ void Config::Init(const std::string& filePath, const std::vector<ParamInitialize
                     break;
                 case STRING_VECTOR:
                     outFile << param.second.stringVectorValue;
+                    break;
+                case FLAG:
+                    outFile << (param.second.boolValue ? "true" : "false");
                     break;
             }
             outFile << "\n";
@@ -329,6 +351,15 @@ bool Config::ArgInit(const std::string& filePath, const std::vector<ParamInitial
             if (parameters.find(paramName) == parameters.end()) {
                 continue;
             }
+            ParamValue& param = parameters[paramName];
+
+            // A flag is its own value. It must not take the next token, and being the last
+            // token on the line is not a missing value - so this sits above that guard.
+            if (param.type == FLAG) {
+                param.boolValue = true;
+                continue;
+            }
+
             if (i + 1 >= argc) {
                 *msg += "Missing value for parameter: " + arg + "\n";
                 ret = false;
@@ -336,7 +367,6 @@ bool Config::ArgInit(const std::string& filePath, const std::vector<ParamInitial
             }
 
             std::string paramValue = argv[++i];
-            ParamValue& param = parameters[paramName];
             switch (param.type) {
                 case INT:
                     param.intValue = std::stoi(paramValue);
@@ -362,6 +392,8 @@ bool Config::ArgInit(const std::string& filePath, const std::vector<ParamInitial
                 case STRING_VECTOR:
                     param.stringVectorValue = assign<std::string>(paramValue);
                     break;
+                case FLAG:
+                    break; // handled above, before a value was consumed
             }
         }
     }
@@ -405,6 +437,9 @@ void Config::EnvInit() {
                 break;
             case STRING_VECTOR:
                 param.stringVectorValue = assign<std::string>(paramValue);
+                break;
+            case FLAG:
+                param.boolValue = (paramValue == "true");
                 break;
         }
     }
