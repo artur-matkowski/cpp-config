@@ -347,8 +347,24 @@ bool Config::ArgInit(const std::string& filePath, const std::vector<ParamInitial
     for (int i = 1; i < argc; ++i) {
         std::string arg(argv[i]);
         if (arg.substr(0, 2) == "--") {
+            // The module's own two options, which are not parameters - so the lookup below
+            // would report them as typos. --configpath takes its value here for the same
+            // reason a parameter's is taken: a path beginning with "--" must not be judged
+            // as an option.
+            if (arg == "--configpath") {
+                ++i;
+                continue;
+            }
+            if (arg == "--help") {
+                continue;
+            }
+
             std::string paramName = arg.substr(2) + ':';
             if (parameters.find(paramName) == parameters.end()) {
+                // Named rather than failed: it changed no value, so the program runs on its
+                // defaults - and without this line a renamed option is silent, which is a
+                // deployment running against the wrong value with nothing to say so.
+                *config_warningLog << "Unknown option " << arg << " - try --help" << std::endl;
                 continue;
             }
             ParamValue& param = parameters[paramName];

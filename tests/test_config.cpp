@@ -33,6 +33,21 @@ static bool contains(const std::string& haystack, const std::string& needle)
 }
 
 
+// The four streams Config narrates on, in the order SetStaticLogStreams takes them: error,
+// warning, info, debug. Config keeps them as raw pointers in globals that outlive main
+// (Config.cpp:82-93), so a local would dangle; leaked on purpose.
+static std::ostringstream* narration()
+{
+    static std::ostringstream* sinks = new std::ostringstream[4];
+    return sinks;
+}
+
+static std::string warnings()
+{
+    return narration()[1].str();
+}
+
+
 // argv as main() gets it: mutable, NULL-terminated, argv[0] skipped by Config.
 class Argv {
 public:
@@ -322,6 +337,54 @@ static void boolStillNeedsItsValue()
           "naming the parameter that was left without one");
 }
 
+// ---- unrecognised options -------------------------------------------------------------
+
+static void anUnknownOptionIsNamed()
+{
+    std::puts("\noption: an option matching no parameter is named, and does not fail the init");
+
+    std::string msg;
+    std::vector<std::string> args;
+    args.push_back("test");
+    args.push_back("--flag-prot");
+    args.push_back("8080");
+    const bool ok = configInit("unknown.cfg", args, &msg);
+
+    check(ok, "ArgInit still succeeds - an unrecognised option changed no value");
+    check(msg.empty(), "and says nothing through msg, which is for a failed init");
+    check(contains(warnings(), "--flag-prot"),
+          "the warning stream names it, so a typo is not silent");
+
+    int port = 0;
+    Config::Instance().Get("flag-port", &port);
+    check(port == 1111, "and the parameter it was a typo of keeps its default");
+}
+
+// The module's own options are not parameters, so the lookup that reports typos has to skip
+// them or the module reports itself.
+static void theModulesOwnOptionsAreNotTypos()
+{
+    std::puts("\noption: --configpath and --help are the module's, not unknown");
+
+    writeFile("elsewhere.cfg", "flag-port:2468\n");
+
+    std::string msg;
+    std::vector<std::string> args;
+    args.push_back("test");
+    args.push_back("--configpath");
+    args.push_back("elsewhere.cfg");
+    args.push_back("--help");
+    configInit("unused.cfg", args, &msg);
+
+    int port = 0;
+    Config::Instance().Get("flag-port", &port);
+    check(port == 2468, "--configpath moved the file that was read");
+    check(Config::Instance().IsHelpPrintoutRequested(), "--help was seen");
+    check(!contains(warnings(), "Unknown option --configpath")
+              && !contains(warnings(), "Unknown option --help"),
+          "and neither was reported as an unknown option");
+}
+
 static void theOtherTypesStillParse()
 {
     std::puts("\nregression: the value-bearing types are untouched");
@@ -368,9 +431,8 @@ int main()
 
     clearParameterEnvironment();
 
-    // Config narrates to std::cout by default. These are held in globals that outlive main
-    // (Config.cpp:82-93), so a local here would dangle; leaked on purpose.
-    std::ostringstream* sinks = new std::ostringstream[4];
+    // Config narrates to std::cout by default; park that off this program's own output.
+    std::ostringstream* sinks = narration();
     Config::SetStaticLogStreams(sinks[0], sinks[1], sinks[2], sinks[3]);
 
     flagDefaultsToFalse();
@@ -389,10 +451,16 @@ int main()
     boolStillNeedsItsValue();
     theOtherTypesStillParse();
 
+    anUnknownOptionIsNamed();
+    // Last: IsHelpPrintoutRequested is never cleared, so a --help anywhere above it would be
+    // visible to every test that followed.
+    theModulesOwnOptionsAreNotTypos();
+
     // Named individually rather than swept, so what this program made stays obvious.
     const char* made[] = {"defaults.cfg", "presence.cfg", "consume.cfg", "last.cfg",
                           "trailing.cfg", "legacy.cfg", "from-file.cfg", "from-env.cfg",
-                          "override.cfg", "generated.cfg", "help.cfg", "bool.cfg", "types.cfg"};
+                          "override.cfg", "generated.cfg", "help.cfg", "bool.cfg", "types.cfg",
+                          "unknown.cfg", "unused.cfg", "elsewhere.cfg"};
     for (unsigned int i = 0; i < sizeof(made) / sizeof(made[0]); ++i) {
         std::remove(made[i]);
     }

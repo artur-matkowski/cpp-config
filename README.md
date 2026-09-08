@@ -103,6 +103,11 @@ Special arguments:
 - `--configpath <path>`: Specify a custom config file path
 - `--help`: Display help message with all available parameters
 
+An option matching no parameter is named on the warning stream and skipped. The init still
+succeeds — it changed no value, so the program runs on its defaults — but a mistyped or renamed
+option is not silent. An unrecognised *key in the config file* is still skipped without a word:
+that is a file written by another build of the same program, not a wrong invocation.
+
 ### Parameter Types
 
 The library supports the following parameter types:
